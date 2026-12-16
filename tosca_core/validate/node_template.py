@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 # Validator support
 from . import get_validator
+from tosca_core import extensions
 from .managed_template import ToscaManagedTemplateValidator
 
 # For count range checking
@@ -72,10 +73,6 @@ class ToscaNodeTemplateValidator(ToscaManagedTemplateValidator):
 
         # Validate selectable node templates first
         if node_template.is_selectable():
-            # Selectable nodes don't make sense without at least one
-            # incoming relationship
-            if not node_template.targeted_by:
-                return f"'select' node {node_template.name} does not have incoming relationships"
             # Make sure select-only node templates don't define
             # additional fields.
             if node_template.directives == ['select']:
@@ -749,6 +746,17 @@ class ToscaNodeTemplateValidator(ToscaManagedTemplateValidator):
         #    depend on all the other entities. Interface validation is
         #    provided by the ToscaManagedTemplate class, but is called
         #    here to ensure proper sequencing of the validations.
+
+        # What the embedding application requires of a node template, such
+        # as how a selectable one is resolved (tosca_core.extensions). Asked
+        # in this pass, once every requirement in the service template is
+        # resolved, so that what a check sees, such as the relationships
+        # targeting a template, does not depend on the order the templates
+        # are written in.
+        for check in extensions.node_template_checks():
+            error = check(node_template)
+            if error:
+                return error
 
         # Nothing to validate for select-only templates
         if node_template.directives == ['select']: return {}

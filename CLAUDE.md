@@ -19,13 +19,13 @@ tosca-validate -p <profile-tree> <target>...   # validate from the shell (see RE
 **Tests** are targeted regression suites, not broad coverage:
 
 - `tests/test_standalone.py` — every module imports, and a catalog builds and templates validate, implementation artifacts among them with nothing installed to run them, with Flask and any embedding application unimportable, and that nothing extends validation, no function evaluator is installed, and no template can instantiate
-- `tests/test_extensions.py` — what an embedding application adds to validation: implementation checks (given the artifact type's name, their errors reported, none registered accepting any type) and the function evaluator (installed and removed; none, or `CannotEvaluate`, leaving the function unevaluated)
+- `tests/test_extensions.py` — what an embedding application adds to validation: implementation checks (given the artifact type's name, their errors reported, none registered accepting any type), node template checks (every node template of a service template seen, the error reported where the template is, a selectable node no requirement targets accepted without one) and the function evaluator (installed and removed; none, or `CannotEvaluate`, leaving the function unevaluated)
 - `tests/test_profile_functions_not_run.py` — the core runs no function a profile implements, Python (TOSCA 1.3's type, the community's) or not: with no evaluator installed it is left unevaluated, and there is no setting or module to run one
 - `tests/test_state_names.py` — `set_state` names: any standalone, a warning for one outside the application's `STATE_NAMES`
 - `tests/test_public_api.py` — every name `tosca_core` exports resolves and is in `docs/api.md`, and importing `tosca_core` loads no models
 - `tests/test_reset_session.py` — `reset_session()` between units of work, and `init_db()` forgetting cached built-in types when it binds another database
 - `tests/test_service_template_delete.py` — a service template is deleted whenever asked: the core creates no services, so it checks for none
-- `tests/test_validate_only.py` — validation refusing a CSAR that defines neither a profile nor a service template, as onboarding does
+- `tests/test_validate_only.py` — entry definitions that are definitions only (neither a profile nor a service template) validate, their definitions checked; one defining both is refused
 - `tests/test_repository_paths.py` — which files a `file://` repository may read and which directories may be deleted, by resolved path; what a refusal says; retrieving a file under a directory with a space in its name
 - `tests/test_local_repository_confinement.py` — where a `file:` repository may point (its CSAR or `LOCAL_REPOSITORY_ROOTS`), `file:` URLs naming a host, and configuring the roots
 - `tests/test_lint.py` — `tosca-validate`: profile discovery and selection, the catalog cache and `--reset` (deletes the cached catalogs and run directories only), reporting (clauses not checked among it, the JSON format), and the command line (a community Python function not run, its clause reported as not checked)

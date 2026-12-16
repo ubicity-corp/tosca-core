@@ -15,6 +15,26 @@ while a Flask app served them. The schemas are internal
 application that serves the model adds such links in its own output
 schemas. The `flask` extra is removed: tosca-core needs no web framework.
 
+**A file of definitions only validates.** A CSAR, directory or file whose
+entry definitions declare neither a profile name nor a service template was
+refused with "no profile or service catalog entry defined". TOSCA lets
+`Entry-Definitions` name any TOSCA file, and such a file is what other files
+import, so its definitions are now validated like any others. Whether it can
+be added to a catalog is the application's to decide.
+
+**A selectable node need not be targeted.** A node template with the `select`
+directive that no requirement targets was refused with "'select' node ...
+does not have incoming relationships". TOSCA selects such a node by its node
+filter, and lets it be, without requiring it to be, the target of incoming
+relationships. An application that resolves a selected node through the
+requirements that target it can keep the rule with the new embedding hook,
+`register_node_template_check` ([docs/api.md](docs/api.md#4-embedding)),
+called for every node template of a service template once all of its
+requirements are resolved. The rule as tosca-core applied it depended on the
+order the templates were written in: a selectable node written before the
+template whose requirement targets it was refused. A check registered with the
+hook sees every relationship that targets the template, in either order.
+
 ## 1.1.0
 
 **Implementing files** ([docs/validation.md](docs/validation.md#implementing-files)):

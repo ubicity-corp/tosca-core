@@ -350,11 +350,14 @@ application that deploys it, which checks them then:
   refused here.
 - **What the archive is used as.** An application that adds profiles and
   service templates through separate commands refuses an archive of the other
-  kind; the validator sees only the archive.
+  kind, and one whose entry definitions are definitions only, which have
+  nothing to add to a catalog; the validator sees only the archive, and
+  validates a file of definitions like any other.
 - **What the application can run.** Whether an artifact type can be executed,
   and which input and output names its artifacts can receive (a Bash script
   cannot be given an input named `api.version`), are questions for whatever
-  runs it. An application answers them through its extensions to tosca-core's
+  runs it, as is how it resolves a selectable node (one may require a
+  requirement to target it, which TOSCA does not). An application answers them through its extensions to tosca-core's
   validation (api.md, "Embedding"); `tosca-validate` installs none.
 - **The order operations run in.** An attribute exists once an operation has
   written it, so whether one an operation reads is certain to be there depends

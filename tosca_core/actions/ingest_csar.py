@@ -174,8 +174,11 @@ def _ingest_csar_file(csar_file_name: str, csar_path_name: str,
         # No other definitions
         pass
 
-    # A CSAR must either define a profile or a service catalog entry
-    # but not both
+    # A CSAR may define a profile or a service catalog entry, but not
+    # both. It may also define neither: its entry definitions are then a
+    # file of definitions, which TOSCA allows (Entry-Definitions names any
+    # TOSCA file). Whether such a CSAR can be added to a catalog is for
+    # the application that adds it to decide.
     profile = csar_repo.profiles[0] if csar_repo.profiles else None
     try:
         if profile.has_well_known_name or profile.implements is not None:
@@ -186,14 +189,6 @@ def _ingest_csar_file(csar_file_name: str, csar_path_name: str,
                 return csar_repo, 'defines both profile and service catalog entry'
             except AttributeError:
                 pass
-        else:
-            # This CSAR does not define a profile. Make sure it does
-            # define a service catalog entry. Validating only is a dry
-            # run of onboarding, so it refuses this too.
-            try:
-                service = profile.service
-            except AttributeError:
-                return csar_repo, 'no profile or service catalog entry defined'
     except AttributeError as e:
         # No top level profile, which will have been flagged as an
         # error elsewhere.

@@ -148,6 +148,7 @@ listed in `EXTENSION_MODULES`, which `bootstrap()` imports:
 | Name | |
 |---|---|
 | `register_implementation_check(check)` | `check(artifact, type_name, operation, declaration)` is called for every implementation artifact as validation reaches it, and returns `{key: message}` errors, reported where the artifact is |
+| `register_node_template_check(check)` | `check(node_template)` is called for every node template of a service template once every requirement in it is resolved (so `targeted_by` is complete, whatever order the templates are written in), and returns an error (a message, or `{key: message}`) or `None`; the error is reported where the node template is |
 | `set_function_evaluator(evaluator)` | `evaluator(signature, context, args)` evaluates a function a profile implements with an artifact, or raises `CannotEvaluate` to leave it unevaluated; `None` removes it |
 | `CannotEvaluate` | raised by an evaluator for a function it does not evaluate |
 | `set_attribute_written_check(check)` | `check(node, tokens, through, reader)` says whether an attribute an operation reads is written by an operation certain to have run before it, which depends on the order the application runs operations in; without one, only a value the templates give an attribute guarantees it; `None` removes it |
