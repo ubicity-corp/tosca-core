@@ -1,5 +1,7 @@
 # tosca-core
 
+[![PyPI](https://img.shields.io/pypi/v/tosca-core)](https://pypi.org/project/tosca-core/)
+
 A parser and semantic validator for TOSCA 2.0 and the TOSCA Simple Profile
 in YAML 1.3, with Simple Profile 1.0 to 1.2 accepted and validated as 1.3.
 

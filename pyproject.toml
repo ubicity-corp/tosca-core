@@ -34,6 +34,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/ubicity-corp/tosca-core"
+Website = "https://ubicity.com/tosca-core-1-0.html"
 Documentation = "https://github.com/ubicity-corp/tosca-core/blob/master/docs/api.md"
 Changelog = "https://github.com/ubicity-corp/tosca-core/blob/master/CHANGELOG.md"
 Issues = "https://github.com/ubicity-corp/tosca-core/issues"
