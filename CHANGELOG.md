@@ -7,6 +7,17 @@ incompatibly.
 
 ## Unreleased
 
+**A property maps onto an input of a narrower type.** A substitution mapping
+from a property to an input of a type derived from the property's type, such
+as a `Url` property onto an `SshUrl` input, was refused with "property type
+... incompatible with input type ...". It is now accepted: the substituting
+template accepts only some of the property's values, as an input of the
+property's own type with an added validation clause does, and the mapped value
+is checked against the input's definition when the substitution is made. This
+goes beyond TOSCA 2.0 section 15.2, which admits only a property of the
+input's type or of a type derived from it; the errata oasis-tcs/tosca-specs#389
+proposes the same rule.
+
 **Dumped definitions carry no links.** The schemas no longer write `url`,
 `type_url`, `parent_url`, `node_url`, `capability_url` or `substitutes`,
 which linked to an application's REST resources and were filled in only

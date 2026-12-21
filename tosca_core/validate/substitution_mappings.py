@@ -486,9 +486,18 @@ class ToscaSubstitutionMappingsValidator(ToscaValidator):
             logger.error(f"Unable to find mapped input {str(input_name)}")
             return f"invalid input '{str(input_name)}'"
         
-        # Make sure types match
-        if not property_declaration.has_type(input_declaration.type_entity):
-            logger.debug("Property mapping '%s': property '%s' type '%s' not compatible with input type '%s'",
+        # Make sure types are compatible. The property's type may be the input's or
+        # derive from it, which every value of the property satisfies. The input's type
+        # may also derive from the property's: a substituting template that accepts only
+        # some of the values the abstract type admits narrows the type, as an SshUrl
+        # input narrows a Url property. The narrowing is checked when the substitution
+        # is made, since instantiating the substituting service validates each mapped
+        # value against its input's declaration; a template that narrows should exclude
+        # the values it does not accept in its substitution_filter, so it is never
+        # selected for them.
+        if not property_declaration.has_type(input_declaration.type_entity) and \
+           not self.input_narrows_property(property_declaration, input_declaration):
+            logger.debug("Property mapping '%s': property type '%s' not compatible with input type '%s'",
                          property_declaration.name, property_declaration.type, input_declaration.type)
             return "property type '{0}' incompatible with input type '{1}'".format(property_declaration.type, 
                                                                                  input_declaration.type)
@@ -514,6 +523,21 @@ class ToscaSubstitutionMappingsValidator(ToscaValidator):
 
         # All done
         return None
+
+
+    @staticmethod
+    def input_narrows_property(property_declaration: "Any", input_declaration: "Any") -> bool:
+        """Check if an input's type derives from a property's type, so that the
+        input accepts a subset of the property's values.
+
+        Args:
+          property_declaration (ToscaPropertyDeclaration): the mapped property
+          input_declaration (ToscaParameterDeclaration): the input it maps to
+        """
+        try:
+            return input_declaration.type_entity.has_type(property_declaration.type_entity)
+        except (AttributeError, te.TypeNotFound):
+            return False
 
 
     def validate_property_to_value_mapping(self, service: "Any", property_declaration: "Any", value: "Any") -> str:
