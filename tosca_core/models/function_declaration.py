@@ -853,7 +853,7 @@ class ToscaSignature(db.Model):
                 #pass
 
         # Return the sub_entity if necessary
-        if sub_entity:
+        if sub_entity is not None:
             try:
                 return extract_path_value(instance, input, sub_entity)
             except KeyError:

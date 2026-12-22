@@ -218,7 +218,11 @@ class ToscaWorkflowTemplate(tosca_core.models.entity.ToscaEntityMixin, db.Model)
             sub_entity = None
         elif isinstance(input, list):
             input_name = input[0]
-            if len(input) == 2:
+            # Nothing left after the name is None, so that a remaining index
+            # of 0 is told apart from no remainder.
+            if len(input) == 1:
+                sub_entity = None
+            elif len(input) == 2:
                 sub_entity = input[1]
             else:
                 sub_entity = input[1:]
@@ -232,7 +236,7 @@ class ToscaWorkflowTemplate(tosca_core.models.entity.ToscaEntityMixin, db.Model)
             raise KeyError(input_name)
 
         # Get sub entity if necessary
-        if sub_entity:
+        if sub_entity is not None:
             return input_declaration.get_property_declaration(sub_entity)
         else:
             return input_declaration

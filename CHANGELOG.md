@@ -7,6 +7,14 @@ incompatibly.
 
 ## Unreleased
 
+**An index of 0 at the end of a path is an index.** A path into a list
+input or property, such as `{$get_input: [addresses, $node_index, 0]}`,
+tested what was left after each step for truth, so a final index of 0 read
+as the end of the path: the declaration was the list's rather than its
+entry's, refused as "return type 'list' incompatible", and evaluating
+`{$get_input: [names, 0]}` returned the whole list. Each step now tests for
+`None`.
+
 **A property maps onto an input of a narrower type.** A substitution mapping
 from a property to an input of a type derived from the property's type, such
 as a `Url` property onto an `SshUrl` input, was refused with "property type

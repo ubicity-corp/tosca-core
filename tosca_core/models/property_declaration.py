@@ -568,7 +568,7 @@ class ToscaPropertyDeclaration(tosca_core.models.declaration.ToscaDeclaration):
         entry_schema = self.get_entry_schema()
         if entry_schema == None:
             entry_schema = self.entry_schema
-        if sub_property_name:
+        if sub_property_name is not None:
             return entry_schema.get_property_declaration(sub_property_name)
         else:
             return entry_schema
