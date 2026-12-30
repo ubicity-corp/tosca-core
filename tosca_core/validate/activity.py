@@ -25,6 +25,7 @@ def validate_activity(
     owner_label: str,
     changed_collection: Any,
     call_operation_resolver: Optional[Callable[[dict, str, str], Any]] = None,
+    validate_input: Optional[Callable[[Any, Any], Any]] = None,
 ) -> Any:
     """Validate a single activity.
 
@@ -45,6 +46,11 @@ def validate_activity(
         or an error description (str or dict). When None, the
         ``call_operation`` branch only checks that an operation string
         is present and well-formed.
+      validate_input: optional callback that validates a value an
+        ``update_`` activity gives an input. Receives the input's
+        declaration and the value, and returns the validated value or
+        raises a ValidationError. When None, the value is validated in
+        the context of ``owner``.
 
     Returns:
       Either a dict of per-action validation errors (possibly empty)
@@ -65,10 +71,12 @@ def validate_activity(
         validated_inputs: dict = dict()
         errors: dict = dict()
         input_declarations = owner.service.inputs
+        if validate_input is None:
+            validate_input = lambda declaration, value: declaration.validate_value(owner, value)
         for input_name, input_value in update_inputs.items():
             input_declaration = input_declarations[input_name]
             try:
-                validated_inputs[input_name] = input_declaration.validate_value(owner, input_value)
+                validated_inputs[input_name] = validate_input(input_declaration, input_value)
             except te.ValidationError as e:
                 logger.error("'%s' input '%s': '%s' is invalid value for %s",
                              owner.name, input_name, input_value, input_declaration.type)

@@ -7,6 +7,16 @@ incompatibly.
 
 ## Unreleased
 
+**`SELF` in a policy's trigger is the node that had the event.** A trigger's
+condition, and the values its `update` gives the service's inputs, may refer
+to `SELF`, which was refused as not found. They are validated against each
+node template the policy applies to, so one that names a property only some
+of them have is refused.
+
+**A policy with triggers targets nodes.** Validation replaces a group in its
+`targets` by the group's members. A policy that names no targets and whose
+type allows a type of group is given the nodes it applies to as its targets.
+
 **A list of representations may have a gap.** An application's
 `resolve_node` may answer with `None` at an index that has no
 representation. A path that reads across the list gives `None` at that

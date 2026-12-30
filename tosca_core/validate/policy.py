@@ -10,7 +10,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Type hint support
-from typing import Any
+from typing import Any, Callable
+
+import copy
+
+import tosca_core.models.exceptions as te
 
 # Validator support
 from .template import ToscaTemplateValidator
@@ -54,6 +58,8 @@ class ToscaPolicyValidator(ToscaTemplateValidator):
         if errors:
             logger.error("Policy '%s': invalid targets", policy.name)
             validation_errors['targets'] = errors
+        else:
+            self.resolve_group_targets(policy)
 
         # Does this policy have valid triggers?
         errors = self.validate_triggers(policy)
@@ -132,6 +138,126 @@ class ToscaPolicyValidator(ToscaTemplateValidator):
 
         # Everything OK
         return validation_errors
+
+
+    def resolve_group_targets(self, policy: "Any") -> None:
+        """Replace each group a policy with triggers targets by the group's
+        member nodes. A trigger responds to an event on a node, so its policy
+        applies to nodes, and the runtime finds a node's policies by name.
+
+        A policy that names no targets applies to every node its type
+        allows. Where its type allows a type of group, it applies to the
+        members of the groups of that type too, and is given those targets.
+
+        A group without members stays as it was written. It names no node,
+        so the policy responds to nothing on its account, where an empty list
+        would mean every node.
+        """
+        try:
+            policy.triggers
+        except AttributeError:
+            return
+        nodes = policy.service.node_templates
+        groups = policy.service.groups
+
+        def members(group: Any) -> list:
+            names = list(getattr(group, 'members', None) or [])
+            if not names:
+                logger.warning("Policy '%s': group '%s' has no members, so the policy "
+                               "responds to nothing for it", policy.name, group.name)
+            return names
+
+        try:
+            targets = policy.targets
+        except AttributeError:
+            policy_type = policy.declaration.type_entity
+            if not self._names_target_types(policy_type):
+                return
+            allowed = [group for group in groups.values()
+                       if policy_type.is_valid_target(group.declaration.type_entity)]
+            if not allowed:
+                return
+            resolved = [name for name, node in nodes.items()
+                        if policy_type.is_valid_target(node.declaration.type_entity)]
+            for group in allowed:
+                resolved.extend(members(group) or [group.name])
+        else:
+            resolved = []
+            for target in targets:
+                if target in nodes:
+                    resolved.append(target)
+                else:
+                    resolved.extend(members(groups[target]) or [target])
+        policy._targets = list(dict.fromkeys(resolved))
+
+
+    @staticmethod
+    def _names_target_types(policy_type: Any) -> bool:
+        """Whether a policy type, or one it derives from, says which types it
+        applies to."""
+        while policy_type is not None:
+            if getattr(policy_type, 'targets', None):
+                return True
+            try:
+                policy_type = policy_type.parent
+            except (AttributeError, te.CircularInheritance):
+                return False
+        return False
+
+
+    def target_nodes(self, policy: "Any") -> list:
+        """The node templates a policy with triggers applies to: those it
+        targets, or every one its type allows."""
+        nodes = policy.service.node_templates
+        try:
+            return [nodes[target] for target in policy.targets if target in nodes]
+        except AttributeError:
+            policy_type = policy.declaration.type_entity
+            return [node for node in nodes.values()
+                    if policy_type.is_valid_target(node.declaration.type_entity)]
+
+
+    def _for_each_target(self, policy: "Any", expression: Any,
+                         validate: Callable[[Any, Any], Any]) -> Any:
+        """Validate an expression of a policy's trigger as it is evaluated:
+        in the context of the node that had the event, which is what ``SELF``
+        refers to. That can be any node the policy applies to, so the
+        expression has to be valid for each.
+
+        Args:
+          expression: the expression, as written
+          validate: validates it in the context given, and returns its
+            canonical form
+        Returns:
+          the canonical form, which is the same for each node
+        Raises:
+          ValidationError: naming each node it is not valid for
+        """
+        targets = self.target_nodes(policy)
+        if not targets:
+            return validate(policy, expression)
+        errors: dict = {}
+        forms: list = []
+        for node in targets:
+            try:
+                forms.append((node, validate(node, copy.deepcopy(expression))))
+            except te.ValidationError as e:
+                errors[node.name] = e.errors
+        if errors:
+            # What is wrong for every node is not about any one of them
+            found = list(errors.values())
+            if len(found) == len(targets) and all(error == found[0] for error in found):
+                raise te.ValidationError('invalid expression', found[0])
+            raise te.ValidationError('invalid expression', errors)
+        first, form = forms[0]
+        for node, other in forms[1:]:
+            # A function with several signatures is resolved to the one that
+            # takes its arguments' types, and one expression is stored.
+            if other != form:
+                raise te.ValidationError(
+                    'invalid expression',
+                    f"reads values of different types in '{first.name}' and '{node.name}'")
+        return form
 
 
     def validate_triggers(self, policy: "Any") -> dict:
@@ -265,9 +391,15 @@ class ToscaPolicyValidator(ToscaTemplateValidator):
                 return errors
             condition = trigger["condition"]
 
-        errors, canonical = self._validate_boolean_expression(policy, condition, 'preconditions')
-        if errors:
-            return errors
+        def validate(context: Any, expression: Any) -> Any:
+            errors, canonical = self._validate_boolean_expression(context, expression, 'preconditions')
+            if errors:
+                raise te.ValidationError('invalid condition', errors)
+            return canonical
+        try:
+            canonical = self._for_each_target(policy, condition, validate)
+        except te.ValidationError as e:
+            return e.errors
         trigger['condition'] = canonical
         # 'triggers' is a MutableDict, but the assignment above is to a dict
         # nested inside it, and MutableDict only tracks its own keys. Without
@@ -326,4 +458,6 @@ class ToscaPolicyValidator(ToscaTemplateValidator):
             policy, activity,
             owner_label='Policy',
             changed_collection=policy.triggers,
+            validate_input=lambda declaration, value: self._for_each_target(
+                policy, value, declaration.validate_value),
         )
