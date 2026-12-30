@@ -7,6 +7,12 @@ incompatibly.
 
 ## Unreleased
 
+**A list of representations may have a gap.** An application's
+`resolve_node` may answer with `None` at an index that has no
+representation. A path that reads across the list gives `None` at that
+position, so every other value stays at the index of the representation it
+was read from. Before, `None` there raised an error.
+
 **An index of 0 at the end of a path is an index.** A path into a list
 input or property, such as `{$get_input: [addresses, $node_index, 0]}`,
 tested what was left after each step for truth, so a final index of 0 read

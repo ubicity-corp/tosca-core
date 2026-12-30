@@ -280,7 +280,8 @@ class ToscaPath(object):
         that created them, so a service of instances answers
         ``resolve_node(name, index, select)``: index None follows the
         template's declaration (list-shaped when it may yield several), 'ALL'
-        is every representation, an integer selects one. It raises KeyError
+        is every representation, an integer selects one. A list has None at
+        an index with no representation. It raises KeyError
         for "no value yet" and InvalidPathError for an index that cannot
         exist (the Ubicity orchestrator's ToscaService.resolve_node).
 
@@ -415,9 +416,13 @@ class ToscaPath(object):
         every caller that walks ``sub_entity`` has to read across it. Mirrors
         what the requirement branch of ``node.get_attribute_or_property_value``
         already does across the relationships of one requirement.
+
+        An entry of None is an index with no representation: it reads as
+        None and keeps its position, so the entries after it stay at the
+        index of the representation they were read from.
         """
         if isinstance(head, list):
-            return [read(entity) for entity in head]
+            return [None if entity is None else read(entity) for entity in head]
         return read(head)
 
 

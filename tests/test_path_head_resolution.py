@@ -73,3 +73,8 @@ def test_reserved_heads_do_not_reach_the_service():
     ctx = SimpleNamespace(service=instances, SELF=lambda: "me")
     assert ToscaPath(["SELF", "port"], head_index=True).get_entity(ctx) == "me"
     assert instances.asked == []
+
+
+def test_reading_across_representations_keeps_a_gap_in_its_position():
+    path = ToscaPath(["web", "ALL", "port"], head_index=True)
+    assert path.apply_to_head([1, None, 3], lambda entity: entity * 10) == [10, None, 30]
