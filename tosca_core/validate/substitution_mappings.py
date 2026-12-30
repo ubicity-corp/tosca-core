@@ -94,6 +94,7 @@ class ToscaSubstitutionMappingsValidator(ToscaValidator):
             validation_errors['requirements'] = errors
         else:
             self.warn_unmapped_containment(node_type, substitution_mappings)
+        self.warn_uncertain_counts(service, node_type, substitution_mappings)
 
         # Check interface mappings
         errors = self.validate_interface_mappings(service, node_type, substitution_mappings)
@@ -815,6 +816,50 @@ class ToscaSubstitutionMappingsValidator(ToscaValidator):
                 logger.warning("substituting for '%s': containment requirement '%s' is not "
                                "mapped; a failure of its target fails the whole substituted node",
                                node_type.name, requirement_declaration.name)
+
+
+    def warn_uncertain_counts(self, service: "Any", node_type: "Any", substitution_mappings: "Any") -> None:
+        """Warn about a count taken from a value that some assignments of the
+        substituted node may not have.
+
+        A template counted by the '$length' of an input is meant to have a
+        representation for each assignment when a property mapping fills that
+        input from every relationship of a requirement
+        ('[RELATIONSHIP, ocf, ALL, mac-address]'). In such a list null stands
+        both for a dropped assignment and for a value left unset, so where
+        the property is optional an assignment without it reads as an empty
+        slot and gets no representation.
+        """
+        uncertain = {}
+        for path, input_name in (getattr(substitution_mappings, 'properties', None) or {}).items():
+            if (isinstance(path, (tuple, list)) and 'ALL' in path and isinstance(input_name, str)
+                    and not node_type.get_property_declaration(path).is_required()):
+                uncertain[input_name] = path
+        if not uncertain:
+            return
+        for node_template in service.node_templates.values():
+            for template in (node_template, *node_template.requirements):
+                input_name = self._counted_input(getattr(template, 'count', None))
+                if input_name in uncertain:
+                    path = ', '.join(str(step) for step in uncertain[input_name])
+                    logger.warning("substituting for '%s': the count of '%s' in node template '%s' "
+                                   "comes from optional property [%s]; an assignment without a "
+                                   "value for it is not counted", node_type.name, template.name,
+                                   node_template.name, path)
+
+
+    @staticmethod
+    def _counted_input(count: "Any") -> Optional[str]:
+        """The input whose length a count is, '{$length: [{$get_input: x}]}';
+        None for any other count."""
+        try:
+            [argument] = count['$length']
+            name = argument['$get_input']
+        except (TypeError, KeyError, ValueError):
+            return None
+        if isinstance(name, list) and len(name) == 1:
+            [name] = name
+        return name if isinstance(name, str) else None
 
 
     def is_target_sequence(self, service: "Any", value: list) -> bool:
